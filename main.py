@@ -1,0 +1,6 @@
+"""Convenience entry point for the Conspector Telegram bot."""
+import asyncio
+from bot import main as run_bot
+
+if __name__ == "__main__":
+    asyncio.run(run_bot())

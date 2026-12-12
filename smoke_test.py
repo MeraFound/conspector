@@ -1,0 +1,62 @@
+"""Offline smoke test: no Telegram polling and no external API calls."""
+
+import os
+import tempfile
+from pathlib import Path
+
+PROJECT_DIR = Path(__file__).resolve().parent
+CACHE_DIR = PROJECT_DIR / ".runtime_cache"
+CACHE_DIR.mkdir(exist_ok=True)
+os.environ.setdefault("MPLCONFIGDIR", str(CACHE_DIR / "matplotlib"))
+os.environ.setdefault("XDG_CACHE_HOME", str(CACHE_DIR))
+os.environ.setdefault("BOT_TOKEN", "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijk")
+os.environ.setdefault("PRIMARY_ADMIN_ID", "1")
+
+from bot import parse_content_and_graphs
+from cad_engine import generate_schematic_vector, CADSpecNotSupported
+from cad_parametric import generate_from_request
+from drawer import generate_handwritten_pages
+from graph_engine import generate_function_graph
+
+
+def main() -> None:
+    output_dir = PROJECT_DIR / "downloads"
+    output_dir.mkdir(exist_ok=True)
+
+    graph = generate_function_graph("sin(x)")
+    assert graph is not None and graph.width > 100
+
+    data = parse_content_and_graphs(
+        "Проверка рукописи\n[GRAPH: sin(x)]\n\n| x | y |\n|---|---|\n| 1 | 2 |"
+    )
+    pages = generate_handwritten_pages(
+        data,
+        str(PROJECT_DIR / "mera.ttf"),
+        notebook_type="bg_grid",
+    )
+    assert pages and all(page.width > 0 and page.height > 0 for page in pages)
+
+    exactly_one_page = generate_handwritten_pages(
+        [{"type": "text", "content": "\n".join(["Строка"] * 22)}],
+        str(PROJECT_DIR / "mera.ttf"),
+        notebook_type="bg_grid",
+    )
+    assert len(exactly_one_page) == 1, "A trailing blank page was generated"
+
+    with tempfile.TemporaryDirectory(dir=output_dir) as temp_dir:
+        prefix = str(Path(temp_dir) / "cad_test")
+        try:
+            generate_schematic_vector(prefix, description="ESP32 и датчик I2C")
+        except CADSpecNotSupported:
+            pass  # Correct: cannot invent connectivity.
+        else:
+            raise AssertionError("CAD must reject fabricated circuits")
+        gear = generate_from_request(prefix, "Зубчатое колесо на 15 зубцов диаметром 80 мм")
+        assert Path(gear['pdf']).is_file() and Path(gear['dxf']).is_file()
+        assert gear['quality'] == 'educational_preview_only'
+
+    print(f"OK: graph, table, handwriting ({len(pages)} page(s)) and checked CAD preview")
+
+
+if __name__ == "__main__":
+    main()
