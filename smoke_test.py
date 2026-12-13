@@ -1,5 +1,3 @@
-"""Offline smoke test: no Telegram polling and no external API calls."""
-
 import os
 import tempfile
 from pathlib import Path
@@ -17,6 +15,7 @@ from cad_engine import generate_schematic_vector, CADSpecNotSupported
 from cad_parametric import generate_from_request
 from drawer import generate_handwritten_pages
 from graph_engine import generate_function_graph
+from verifier import SymbolicVerifier
 
 
 def main() -> None:
@@ -27,7 +26,7 @@ def main() -> None:
     assert graph is not None and graph.width > 100
 
     data = parse_content_and_graphs(
-        "Проверка рукописи\n[GRAPH: sin(x)]\n\n| x | y |\n|---|---|\n| 1 | 2 |"
+        "Sample handwriting check\n[GRAPH: sin(x)]\n\n| x | y |\n|---|---|\n| 1 | 2 |"
     )
     pages = generate_handwritten_pages(
         data,
@@ -37,7 +36,7 @@ def main() -> None:
     assert pages and all(page.width > 0 and page.height > 0 for page in pages)
 
     exactly_one_page = generate_handwritten_pages(
-        [{"type": "text", "content": "\n".join(["Строка"] * 22)}],
+        [{"type": "text", "content": "\n".join(["Line"] * 22)}],
         str(PROJECT_DIR / "mera.ttf"),
         notebook_type="bg_grid",
     )
@@ -46,16 +45,35 @@ def main() -> None:
     with tempfile.TemporaryDirectory(dir=output_dir) as temp_dir:
         prefix = str(Path(temp_dir) / "cad_test")
         try:
-            generate_schematic_vector(prefix, description="ESP32 и датчик I2C")
+            generate_schematic_vector(prefix, description="ESP32 and I2C sensor")
         except CADSpecNotSupported:
-            pass  # Correct: cannot invent connectivity.
+            pass
         else:
             raise AssertionError("CAD must reject fabricated circuits")
-        gear = generate_from_request(prefix, "Зубчатое колесо на 15 зубцов диаметром 80 мм")
-        assert Path(gear['pdf']).is_file() and Path(gear['dxf']).is_file()
-        assert gear['quality'] == 'educational_preview_only'
+        gear = generate_from_request(prefix, "Spur gear with 15 teeth and 80 mm diameter")
+        assert Path(gear["pdf"]).is_file() and Path(gear["dxf"]).is_file()
+        assert gear["quality"] == "educational_preview_only"
 
-    print(f"OK: graph, table, handwriting ({len(pages)} page(s)) and checked CAD preview")
+    verifier = SymbolicVerifier()
+    bad_res = verifier.verify_equation_solution(
+        "Solve the equation: x^2 - 9 = 0",
+        "Given: x^2 - 9 = 0\nSolution: x = 3\nAnswer: 3",
+    )
+    assert not bad_res.is_valid and bad_res.status == "MISMATCH"
+
+    good_res = verifier.verify_equation_solution(
+        "Solve the equation: 2*x - 10 = 0",
+        "Given: 2*x - 10 = 0\nSolution: x = 5\nAnswer: 5",
+    )
+    assert good_res.is_valid and good_res.status == "VERIFIED"
+
+    ast_res = verifier.execute_sandboxed_code(
+        "import sympy as sp\nfinal_answer = 42\n",
+        "Solve the equation: 2*x - 6 = 0",
+    )
+    assert not ast_res.is_valid and ast_res.status == "AST_REJECTED"
+
+    print(f"OK: graph, table, handwriting ({len(pages)} page(s)), CAD preview, and symbolic verifier")
 
 
 if __name__ == "__main__":

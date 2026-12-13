@@ -1,10 +1,3 @@
-"""Безопасное вычисление математических выражений от пользователя/ИИ.
-
-Никакого eval/exec: выражение разбирается модулем ast и вычисляется обходом дерева,
-в котором разрешены только числа, переменная x, константы, арифметика и белый список
-функций numpy. Всё остальное (атрибуты, индексы, вызовы произвольных имён, импорты,
-лямбды, строки, списки) — ошибка ExprError.
-"""
 from __future__ import annotations
 
 import ast
@@ -38,13 +31,12 @@ _UNI = {"π": "pi", "−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "�
 def preprocess(src: str) -> str:
     s = (src or "").strip()
     if len(s) > MAX_LEN:
-        raise ExprError("выражение слишком длинное")
+        raise ExprError("Expression exceeds maximum allowed length")
     s = re.sub(r"^\s*(y|f\s*\(\s*x\s*\))\s*=\s*", "", s, flags=re.I)
     for a, b in _UNI.items():
         s = s.replace(a, b)
     s = s.replace(" ", "")
     s = s.replace("|x|", "abs(x)")
-    # неявное умножение: 2x, 2(x+1), )(, )x, x(, 3sin(x), xsin(x), pi x
     s = re.sub(r"(\d)(?=[a-zA-Z(])(?![eE]\d)", r"\1*", s)
     s = re.sub(r"\)(?=[\w(])", r")*", s)
     s = re.sub(r"\b(x|pi|e)\((?!\))", r"\1*(", s)
@@ -58,35 +50,34 @@ def _check(tree: ast.AST):
     for node in ast.walk(tree):
         n += 1
         if n > MAX_NODES:
-            raise ExprError("выражение слишком сложное")
+            raise ExprError("Expression exceeds maximum AST node limit")
         if isinstance(node, (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Load, ast.Add, ast.Sub, ast.Mult,
                              ast.Div, ast.Pow, ast.Mod, ast.USub, ast.UAdd, ast.FloorDiv)):
             continue
         if isinstance(node, ast.Constant):
             if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
-                raise ExprError("недопустимая константа")
+                raise ExprError("Unsupported constant type")
             continue
         if isinstance(node, ast.Name):
             if node.id not in FUNCS and node.id not in CONSTS and node.id not in VARS:
-                raise ExprError(f"неизвестное имя: {node.id}")
+                raise ExprError(f"Unknown identifier: {node.id}")
             continue
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in FUNCS or node.keywords \
                     or len(node.args) != 1:
-                raise ExprError("недопустимый вызов функции")
+                raise ExprError("Unsupported function call")
             continue
-        raise ExprError(f"недопустимая конструкция: {type(node).__name__}")
+        raise ExprError(f"Disallowed AST construct: {type(node).__name__}")
 
 
 def compile_expr(src: str):
-    """-> функция f(x: ndarray) -> ndarray. Бросает ExprError."""
     s = preprocess(src)
     if not s:
-        raise ExprError("пустое выражение")
+        raise ExprError("Empty expression")
     try:
         tree = ast.parse(s, mode="eval")
     except (SyntaxError, ValueError, RecursionError, MemoryError):
-        raise ExprError("не удалось разобрать выражение")
+        raise ExprError("Failed to parse expression")
     _check(tree)
 
     def ev(node, x):
@@ -99,7 +90,7 @@ def compile_expr(src: str):
                 return x
             if node.id in CONSTS:
                 return np.float64(CONSTS[node.id])
-            raise ExprError("функция без аргумента")
+            raise ExprError("Function referenced without argument")
         if isinstance(node, ast.UnaryOp):
             v = ev(node.operand, x)
             return -v if isinstance(node.op, ast.USub) else v
@@ -122,7 +113,7 @@ def compile_expr(src: str):
                 return np.power(a, np.clip(b, -50, 50))
         if isinstance(node, ast.Call):
             return FUNCS[node.func.id](ev(node.args[0], x))
-        raise ExprError("недопустимая конструкция")
+        raise ExprError("Disallowed AST construct")
 
     def f(x):
         x = np.asarray(x, dtype=np.float64)
