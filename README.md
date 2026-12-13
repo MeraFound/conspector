@@ -15,6 +15,14 @@ The project combines custom TrueType handwriting fonts with notebook-page render
 - Generate pencil-styled mathematical plots with Matplotlib.
 - Deliver generated pages through a Telegram bot interface.
 
+
+## Live Telegram Interface & Computer Vision Pipeline
+
+| Voice-to-PDF Telegram Workflow | Perspective-Aware Ink Overlay (Before / After) | Notebook Grid & Geometry Benchmark (50+ Samples) |
+| :---: | :---: | :---: |
+| ![Telegram Chat Flow](assets/tg_chat_flow.jpg) | ![Perspective Ink Overlay](assets/perspective_rendering.png) | ![CV Geometry Evaluation](assets/cv_dataset_grid.png) |
+
+
 ## Tech Stack
 
 | Component | Technology |
