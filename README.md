@@ -32,17 +32,6 @@ Autoformalization (OpenRouter API)
        Deterministic Rendering (Pillow + Custom .ttf + Matplotlib + ezdxf)
 ```
 
-### Offline Verification Benchmark (`benchmark.py`)
-
-Evaluated across **60 synthetic test cases** (20 valid solutions and 40 injected failure modes):
-
-| Evaluation Category | Cases | Caught by `SymbolicVerifier` | Mechanism |
-| :--- | :---: | :---: | :--- |
-| Valid Algebraic Solutions | 20 | 20 / 20 passed | Exact root match (`S.Reals`) |
-| Sign / Arithmetic Hallucinations | 15 | 15 / 15 caught | Independent `SymPy` solve + override |
-| Dropped Quadratic Roots ($\pm x$) | 10 | 10 / 10 caught | Multi-root set equivalence check |
-| Hardcoded Magic-Number Answers | 10 | 10 / 10 blocked | Static `ast.Constant` audit against prompt |
-| Unsafe Module Imports (`os`, `sys`, etc.) | 5 | 5 / 5 blocked | Strict `ast.Import` allowlist |
 
 
 ### Current Limitations & Known Failure Modes
