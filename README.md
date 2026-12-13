@@ -44,7 +44,6 @@ Evaluated across **60 synthetic test cases** (20 valid solutions and 40 injected
 | Hardcoded Magic-Number Answers | 10 | 10 / 10 blocked | Static `ast.Constant` audit against prompt |
 | Unsafe Module Imports (`os`, `sys`, etc.) | 5 | 5 / 5 blocked | Strict `ast.Import` allowlist |
 
-![Failure Modes Breakdown](assets/failure_modes.png)
 
 ### Current Limitations & Known Failure Modes
 - **Autoformalization Sign Inversion:** If a model translates *"3 less than x"* as `x + 3` instead of `x - 3`, both numbers (`3`, `1`) exist in the prompt text, so the AST constant check passes and SymPy solves the misformalized equation.
